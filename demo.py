@@ -26,6 +26,15 @@ from fp8_gemm import FP8GemmOptions, enable_fp8_gemm
 import queue
 from datetime import timedelta
 import errno
+import transformers
+from packaging.version import Version
+
+def _dtype_kwargs(dtype):
+    """`dtype` keyword of `from_pretrained` exists since transformers 4.56 (PR #39782);
+    older versions use `torch_dtype`."""
+    if Version(transformers.__version__) >= Version("4.56"):
+        return {"dtype": dtype}
+    return {"torch_dtype": dtype}
 
 # ================= 1. 全局环境与配置 =================
 
@@ -164,7 +173,7 @@ class DistributedVideoEngine:
                                            tokenizer_path=os.path.join(args.ckpt_dir, 'google/umt5-xxl'))
 
         self.audio_encoder = Wav2Vec2Model.from_pretrained(
-            args.wav2vec_dir, local_files_only=True, torch_dtype=torch.bfloat16
+            args.wav2vec_dir, local_files_only=True, **_dtype_kwargs(torch.bfloat16),
         ).to(self.device, dtype=torch.bfloat16).eval()
         self.wav2vec_feature_extractor = Wav2Vec2FeatureExtractor.from_pretrained(args.wav2vec_dir,
                                                                                   local_files_only=True)
